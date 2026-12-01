@@ -1,7 +1,7 @@
 {
   "id": "quick-attach",
   "name": "Quick Attach",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minAppVersion": "1.4.0",
   "description": "Нормальный проводник для вложений на телефоне: недавние файлы со всего телефона, закреплённые папки, сортировка, поиск.",
   "author": "Egocomedis",

@@ -13,6 +13,7 @@ const DEFAULTS = {
   pinned: ['Recordings/CR', 'Download', 'DCIM/Camera', 'Pictures/Screenshots'],
   sort: 'date',
   thumbs: true,
+  hijackAttach: true,
 };
 const SKIP_DIRS = new Set(['Android', '.thumbnails', '.trash', '.Trash', 'cache', '.cache', 'node_modules', '.git']);
 const KIND = {
@@ -73,9 +74,11 @@ class QuickAttachModal extends Modal {
     this.crumbs = c.createDiv('qa-crumbs');
     this.list = c.createDiv('qa-list');
     const foot = c.createDiv('qa-foot');
+    foot.createEl('button', { text: 'Системный…', cls: 'qa-system' }).onclick = () => { this.close(); this.plugin.systemPicker(); };
     this.selInfo = foot.createSpan('qa-selinfo');
     this.attachBtn = foot.createEl('button', { cls: 'mod-cta qa-attach' });
     this.attachBtn.onclick = () => this.attach();
+    this.updateFoot();
     this.load();
   }
 
@@ -187,7 +190,7 @@ class QuickAttachModal extends Modal {
   updateFoot() {
     const n = this.selected.size;
     const total = [...this.selected.values()].reduce((s, e) => s + e.size, 0);
-    this.selInfo.setText(n ? `Выбрано: ${n} (${fmtSize(total)})` : 'Нажми на файлы, чтобы выбрать');
+    this.selInfo.setText(n ? fmtSize(total) : '');
     this.attachBtn.setText(n ? `Прикрепить (${n})` : 'Прикрепить');
     this.attachBtn.disabled = !n;
   }
@@ -228,6 +231,9 @@ class QuickAttachSettings extends PluginSettingTab {
       .addSlider(sl => sl.setLimits(1, 8, 1).setValue(s.scanDepth).setDynamicTooltip().onChange(v => { s.scanDepth = v; save(); }));
     new Setting(c).setName('Миниатюры картинок')
       .addToggle(t => t.setValue(s.thumbs).onChange(v => { s.thumbs = v; save(); }));
+    new Setting(c).setName('Заменить стандартную скрепку')
+      .setDesc('Скрепка над клавиатурой и команда «Прикрепить» открывают этот проводник. Нужен перезапуск Obsidian.')
+      .addToggle(t => t.setValue(s.hijackAttach).onChange(v => { s.hijackAttach = v; save(); }));
   }
 }
 
@@ -244,6 +250,27 @@ module.exports = class QuickAttachPlugin extends Plugin {
     this.registerEvent(this.app.workspace.on('editor-menu', menu =>
       menu.addItem(i => i.setTitle('Прикрепить файл (проводник)').setIcon('paperclip').onClick(open))));
     this.addSettingTab(new QuickAttachSettings(this));
+    this.openPicker = open;
+    if (fsApi() && this.settings.hijackAttach) this.app.workspace.onLayoutReady(() => this.hijack());
+  }
+
+  // Стандартная скрепка (editor:attach-file, в т.ч. над клавиатурой) → наш проводник.
+  hijack() {
+    const cmd = this.app.commands.commands['editor:attach-file'];
+    if (!cmd || this.orig) return;
+    this.orig = { editorCallback: cmd.editorCallback, checkCallback: cmd.checkCallback, callback: cmd.callback };
+    delete cmd.callback;
+    cmd.editorCallback = () => this.openPicker();
+    cmd.checkCallback = checking => { if (!checking) this.openPicker(); return true; };
+    this.register(() => Object.assign(cmd, this.orig));
+  }
+
+  systemPicker() {
+    const ed = this.app.workspace.activeEditor;
+    if (!this.orig) return this.app.commands.executeCommandById('editor:attach-file');
+    if (this.orig.editorCallback && ed?.editor) this.orig.editorCallback(ed.editor, ed);
+    else if (this.orig.checkCallback) this.orig.checkCallback(false);
+    else this.orig.callback?.();
   }
 
   async saveSettings() { await this.saveData(this.settings); }
