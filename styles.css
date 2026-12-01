@@ -1,0 +1,38 @@
+.qa-modal { --qa-gap: 8px; font-size: 17px; }
+.qa-modal .modal-content { display: flex; flex-direction: column; gap: var(--qa-gap); height: 100%; min-height: 0; }
+.qa-modal.mod-sidebar-layout, .is-mobile .qa-modal { height: 100%; }
+
+.qa-tabs { display: flex; gap: 6px; }
+.qa-tab { flex: 1; font-size: 17px; padding: 10px; height: auto; }
+.qa-tab.is-active { background: var(--interactive-accent); color: var(--text-on-accent); }
+
+.qa-bar { display: flex; gap: 6px; min-width: 0; }
+.qa-modal .modal-content > * { flex-shrink: 0; }
+.qa-modal .modal-content > .qa-list { flex-shrink: 1; }
+.qa-search { flex: 1; min-width: 0; font-size: 17px; height: 44px; }
+.qa-sort { font-size: 15px; height: 44px; white-space: nowrap; }
+
+.qa-chips { display: flex; gap: 6px; overflow-x: auto; flex-shrink: 0; }
+.qa-chip { font-size: 15px; padding: 6px 14px; height: auto; border-radius: 999px; white-space: nowrap; }
+.qa-chip.is-active { background: var(--interactive-accent); color: var(--text-on-accent); }
+
+.qa-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--text-muted); }
+.qa-crumb { font-size: 14px; padding: 4px 10px; height: auto; }
+.qa-pin { margin-left: auto; }
+
+.qa-list { flex: 1; min-height: 0; overflow-y: auto; border-top: 1px solid var(--background-modifier-border); }
+.qa-row { display: flex; align-items: center; gap: 12px; padding: 8px 4px; border-bottom: 1px solid var(--background-modifier-border); cursor: pointer; }
+.qa-row.is-selected { background: var(--background-modifier-active-hover); box-shadow: inset 4px 0 0 var(--interactive-accent); }
+.qa-icon { flex: 0 0 56px; height: 56px; display: flex; align-items: center; justify-content: center; font-size: 30px; border-radius: 8px; overflow: hidden; background: var(--background-secondary); }
+.qa-icon img { width: 100%; height: 100%; object-fit: cover; }
+.qa-text { flex: 1; min-width: 0; }
+.qa-name { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qa-dir > .qa-name { flex: 1; }
+.qa-meta { font-size: 14px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qa-unpin { font-size: 16px; height: 40px; width: 40px; }
+.qa-empty, .qa-hint { padding: 24px 8px; color: var(--text-muted); text-align: center; }
+.qa-hint { font-size: 14px; padding: 16px 8px; }
+
+.qa-foot { display: flex; align-items: center; gap: 8px; padding-top: 4px; }
+.qa-selinfo { flex: 1; font-size: 14px; color: var(--text-muted); }
+.qa-attach { font-size: 17px; height: 48px; padding: 0 20px; }
