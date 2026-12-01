@@ -86,15 +86,27 @@ class QuickAttachModal extends Modal {
 
   async load() {
     for (const [id, b] of Object.entries(this.tabBtns)) b.toggleClass('is-active', id === this.tab);
+    if (this.tab === 'recent') return this.loadRecent();
     this.list.empty(); this.list.createDiv({ cls: 'qa-empty', text: 'Загрузка…' });
     try {
-      if (this.tab === 'recent') this.entries = await this.plugin.scanRecent();
-      else if (this.cwd) this.entries = await readdir(this.cwd);
+      if (this.cwd) this.entries = await readdir(this.cwd);
       else this.entries = null; // экран закреплённых папок
     } catch (e) {
       this.entries = []; new Notice('Quick Attach: не удалось прочитать папку\n' + (e.message || e));
     }
     this.render();
+  }
+
+  // Кэш показываем сразу, свежий скан подменяет его, когда готов;
+  // без кэша — файлы появляются по мере сканирования папок.
+  async loadRecent() {
+    const p = this.plugin, cached = p.recentCache;
+    this.entries = cached ? cached.items : [];
+    this.render(cached ? null : 'Ищу файлы…');
+    const items = await p.scanRecent(cached ? null : part => {
+      if (this.tab === 'recent') { this.entries = part; this.render('Ищу файлы…'); }
+    });
+    if (this.tab === 'recent') { this.entries = items; this.render(); }
   }
 
   sorted(arr) {
@@ -106,7 +118,8 @@ class QuickAttachModal extends Modal {
     return arr.slice().sort((a, b) => (b.dir - a.dir) || by(a, b));
   }
 
-  render() {
+  render(busy) {
+    const scroll = this.list.scrollTop;
     this.sortBtn.setText({ date: '⇅ Дата', name: '⇅ Имя', size: '⇅ Размер' }[this.s.sort]);
     for (const [id, b] of Object.entries(this.chipEls)) b.toggleClass('is-active', id === this.filter);
     this.renderCrumbs();
@@ -116,8 +129,10 @@ class QuickAttachModal extends Modal {
       (!this.query || e.name.toLowerCase().includes(this.query)) &&
       (e.dir ? this.filter === 'all' || this.tab === 'folders' : this.filter === 'all' || kindOf(e.name) === this.filter));
     items = this.sorted(items);
-    if (!items.length) this.list.createDiv({ cls: 'qa-empty', text: 'Ничего не найдено' });
+    if (busy) this.list.createDiv({ cls: 'qa-busy', text: busy });
+    else if (!items.length) this.list.createDiv({ cls: 'qa-empty', text: 'Ничего не найдено' });
     for (const e of items.slice(0, 500)) this.renderRow(e);
+    this.list.scrollTop = scroll;
     this.updateFoot();
   }
 
@@ -251,7 +266,13 @@ module.exports = class QuickAttachPlugin extends Plugin {
       menu.addItem(i => i.setTitle('Прикрепить файл (проводник)').setIcon('paperclip').onClick(open))));
     this.addSettingTab(new QuickAttachSettings(this));
     this.openPicker = open;
+    this.partListeners = new Set();
     if (fsApi() && this.settings.hijackAttach) this.app.workspace.onLayoutReady(() => this.hijack());
+    // Заранее прогреваем «Недавние», чтобы окно открывалось мгновенно.
+    if (fsApi()) this.app.workspace.onLayoutReady(() => {
+      const t = window.setTimeout(() => this.scanRecent().catch(() => {}), 4000);
+      this.register(() => window.clearTimeout(t));
+    });
   }
 
   // Стандартная скрепка (editor:attach-file, в т.ч. над клавиатурой) → наш проводник.
@@ -275,7 +296,14 @@ module.exports = class QuickAttachPlugin extends Plugin {
 
   async saveSettings() { await this.saveData(this.settings); }
 
-  async scanRecent() {
+  // Один скан за раз: повторные вызовы ждут текущий.
+  scanRecent(onPart) {
+    if (onPart) this.partListeners.add(onPart);
+    if (!this.scanning) this.scanning = this.doScan().finally(() => { this.scanning = null; this.partListeners.clear(); });
+    return this.scanning;
+  }
+
+  async doScan() {
     const s = this.settings, since = Date.now() - s.recentDays * 864e5;
     const vault = this.app.vault.adapter.basePath || '';
     const out = [];
@@ -289,10 +317,16 @@ module.exports = class QuickAttachPlugin extends Plugin {
       }
       await Promise.all(subs);
     };
-    await Promise.all(s.recentRoots.map(r => walk(ROOT + '/' + r.replace(/^\/+|\/+$/g, ''), 1)));
-    const seen = new Set();
-    return out.filter(e => !seen.has(e.path) && seen.add(e.path))
-      .sort((a, b) => b.mtime - a.mtime).slice(0, s.recentLimit);
+    const finish = () => {
+      const seen = new Set();
+      return out.filter(e => !seen.has(e.path) && seen.add(e.path))
+        .sort((a, b) => b.mtime - a.mtime).slice(0, s.recentLimit);
+    };
+    await Promise.all(s.recentRoots.map(r => walk(ROOT + '/' + r.replace(/^\/+|\/+$/g, ''), 1)
+      .then(() => { if (this.partListeners.size) { const part = finish(); this.partListeners.forEach(f => f(part)); } })));
+    const items = finish();
+    this.recentCache = { items, at: Date.now() };
+    return items;
   }
 
   async importFile(f, sourcePath) {
