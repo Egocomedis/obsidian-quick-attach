@@ -284,6 +284,14 @@ module.exports = class QuickAttachPlugin extends Plugin {
     cmd.editorCallback = () => this.openPicker();
     cmd.checkCallback = checking => { if (!checking) this.openPicker(); return true; };
     this.register(() => Object.assign(cmd, this.orig));
+    // Obsidian 1.16+: скрепка на панели не вызывает команду, а раскрывает своё
+    // меню (файлы/камера/фото/скан). Оно остаётся доступно через «Системный…».
+    const menu = this.app.mobileToolbar?.attachMenu;
+    if (typeof menu?.show === 'function') {
+      const show = menu.show;
+      menu.show = () => this.openPicker();
+      this.register(() => { menu.show = show; });
+    }
   }
 
   systemPicker() {
