@@ -221,7 +221,7 @@ class QuickAttachModal extends Modal {
     for (const f of files) {
       try {
         const tf = await this.plugin.importFile(f, this.sourcePath);
-        links.push(this.app.fileManager.generateMarkdownLink(tf, this.sourcePath));
+        links.push(this.plugin.embedLink(tf, this.sourcePath));
       } catch (e) { new Notice(`Не удалось скопировать ${f.name}: ${e.message || e}`); }
     }
     if (links.length) {
@@ -306,6 +306,11 @@ module.exports = class QuickAttachPlugin extends Plugin {
     else this.orig.callback?.();
   }
 
+  // Со знаком «!», как у штатной скрепки: в заметке сразу плеер/картинка, а не ссылка.
+  embedLink(file, sourcePath) {
+    return '!' + this.app.fileManager.generateMarkdownLink(file, sourcePath).replace(/^!/, '');
+  }
+
   // Камера → снимок сразу в хранилище и в заметку на место курсора.
   takePhoto(editor, sourcePath) {
     const input = document.body.createEl('input', { type: 'file', attr: { accept: 'image/*', capture: 'environment' } });
@@ -323,7 +328,7 @@ module.exports = class QuickAttachPlugin extends Plugin {
     const name = `Фото ${window.moment().format('YYYY-MM-DD HH-mm-ss')}.${ext}`;
     const dest = await this.app.fileManager.getAvailablePathForAttachment(name, sourcePath);
     const tf = await this.app.vault.createBinary(normalizePath(dest), await photo.arrayBuffer());
-    if (editor) { editor.replaceSelection('!' + this.app.fileManager.generateMarkdownLink(tf, sourcePath).replace(/^!/, '') + '\n'); editor.focus(); }
+    if (editor) { editor.replaceSelection(this.embedLink(tf, sourcePath) + '\n'); editor.focus(); }
     else new Notice('Фото сохранено: ' + tf.path);
   }
 
