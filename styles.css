@@ -4,6 +4,7 @@
 
 .qa-tabs { display: flex; gap: 6px; }
 .qa-tab { flex: 1; font-size: 17px; padding: 10px; height: auto; }
+.qa-camera { flex: 0 0 56px; font-size: 22px; padding: 6px; height: auto; }
 .qa-tab.is-active { background: var(--interactive-accent); color: var(--text-on-accent); }
 
 .qa-bar { display: flex; gap: 6px; min-width: 0; }

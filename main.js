@@ -60,6 +60,10 @@ class QuickAttachModal extends Modal {
     this.tabBtns = {};
     for (const [id, label] of [['recent', '🕘 Недавние'], ['folders', '📁 Папки']])
       this.tabBtns[id] = tabs.createEl('button', { text: label, cls: 'qa-tab' }, b => b.onclick = () => { this.tab = id; this.cwd = null; this.load(); });
+    // Открываем камеру прямо из нажатия: без жеста пользователя WebView её не запустит.
+    tabs.createEl('button', { text: '📷', cls: 'qa-camera', attr: { 'aria-label': 'Снять фото' } }).onclick = () => {
+      this.plugin.takePhoto(this.editor, this.sourcePath); this.close();
+    };
     const bar = c.createDiv('qa-bar');
     this.search = bar.createEl('input', { type: 'search', placeholder: 'Поиск по имени…', cls: 'qa-search' });
     this.search.oninput = () => { this.query = this.search.value.toLowerCase(); this.render(); };
@@ -300,6 +304,27 @@ module.exports = class QuickAttachPlugin extends Plugin {
     if (this.orig.editorCallback && ed?.editor) this.orig.editorCallback(ed.editor, ed);
     else if (this.orig.checkCallback) this.orig.checkCallback(false);
     else this.orig.callback?.();
+  }
+
+  // Камера → снимок сразу в хранилище и в заметку на место курсора.
+  takePhoto(editor, sourcePath) {
+    const input = document.body.createEl('input', { type: 'file', attr: { accept: 'image/*', capture: 'environment' } });
+    input.hide();
+    input.addEventListener('change', () => {
+      const photo = input.files[0]; input.remove();
+      if (photo) this.insertPhoto(photo, editor, sourcePath).catch(e => new Notice('Не удалось вставить фото: ' + (e.message || e)));
+    });
+    input.addEventListener('cancel', () => input.remove());
+    input.click();
+  }
+
+  async insertPhoto(photo, editor, sourcePath) {
+    const ext = (/\.(\w+)$/.exec(photo.name) || [])[1] || 'jpg';
+    const name = `Фото ${window.moment().format('YYYY-MM-DD HH-mm-ss')}.${ext}`;
+    const dest = await this.app.fileManager.getAvailablePathForAttachment(name, sourcePath);
+    const tf = await this.app.vault.createBinary(normalizePath(dest), await photo.arrayBuffer());
+    if (editor) { editor.replaceSelection('!' + this.app.fileManager.generateMarkdownLink(tf, sourcePath).replace(/^!/, '') + '\n'); editor.focus(); }
+    else new Notice('Фото сохранено: ' + tf.path);
   }
 
   async saveSettings() { await this.saveData(this.settings); }
